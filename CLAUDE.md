@@ -99,7 +99,15 @@ reports) for medical phantoms. Full background and decisions are in
   6 px, bit ≥ 0.8 mm printed) and writes the YAML; `target-svg` takes `--page
   a4|a3|letter|WxH|fit`, `--margin`, `--caption full|short|none`. The YAML is
   the spec of one physical board: one YAML per board, measured sizes go in it
-  (marker_size_m scaled with square_size_m).
+  (marker_size_m scaled with square_size_m). `first_id` gives each board its
+  own marker-ID range (boards in one image must not overlap; table in README
+  §7.1); `targets.charuco_board` builds the board for detector and SVG.
+  Scale gauges (`charuco_gauge_*`, 3-row strips, `_a` / `_b` copies with
+  different IDs) are check lengths, not calibration targets. `ring_spacing_m`
+  adds concentric ring marks left and right of the board (centres unmoved by
+  ink spread: measured / nominal spacing = printed scale); ring size from the
+  marker bit (capped 0.8 mm), outside the board so detection is unchanged.
+  PDFs: `rsvg-convert -f pdf`.
 
 ## Repo conventions
 

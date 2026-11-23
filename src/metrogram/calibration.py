@@ -137,12 +137,25 @@ def _pose_features(obj: np.ndarray, img: np.ndarray, extent: np.ndarray, size) -
     which together capture position, distance and both tilt directions.
     """
     H, _ = cv2.findHomography(obj[:, :2], img, 0)
-    lo, hi = extent
-    outline = np.array([[lo[0], lo[1]], [hi[0], lo[1]], [hi[0], hi[1]], [lo[0], hi[1]]])
-    q = cv2.perspectiveTransform(outline[None].astype(np.float64), H)[0]
+
+    def project(lo, hi):
+        outline = np.array([[lo[0], lo[1]], [hi[0], lo[1]], [hi[0], hi[1]], [lo[0], hi[1]]])
+        w = np.c_[outline, np.ones(4)] @ H[2]  # homogeneous scale: sign = side of the horizon
+        w0 = np.r_[obj[:, :2].mean(0), 1.0] @ H[2]
+        q = cv2.perspectiveTransform(outline[None].astype(np.float64), H)[0]
+        # same side of the vanishing line, and not extrapolated to near it
+        # (|w| / |w0| ~ depth ratio; OpenCV maps points with w ~ 0 to 0)
+        return q, bool(np.all(w / w0 > 0.2))
+
+    q, ok = project(*extent)
+    if not ok:
+        # Close range, partial view: the full board outline extrapolates past the
+        # vanishing line (edges flip or collapse). Use the visible part instead.
+        q, _ = project(obj[:, :2].min(0), obj[:, :2].max(0))
     w, h = size
     center = q.mean(0) / np.array([w, h])
     e = np.linalg.norm(np.roll(q, -1, axis=0) - q, axis=1)  # edges 01, 12, 23, 30
+    e = np.maximum(e, 1e-9)  # degenerate views (few points in 1-2 rows); min_points drops them
     d1, d2 = q[2] - q[0], q[3] - q[1]
     area = 0.5 * abs(d1[0] * d2[1] - d1[1] * d2[0])
     return np.array(

@@ -132,3 +132,19 @@ def test_error_stats_isolate_outlier_view():
     assert st["core_rms_px"] == pytest.approx(np.sqrt((0.25 + 0.36 + 0.25) / 3))
     assert st["rms_px"] > 3.5  # plain RMS dominated by the one bad view
     assert st["view_rms_median_px"] == pytest.approx(0.55)
+
+
+def test_pose_features_finite_for_close_partial_view():
+    """A close, tilted view of part of a large board: the full outline projects
+    past the vanishing line; the descriptor must fall back to the visible part."""
+    import cv2
+    import numpy as np
+
+    from metrogram.calibration import _pose_features
+
+    K = np.array([[6000, 0, 2736], [0, 6000, 1824], [0, 0, 1.0]])
+    g = np.mgrid[0:6, 0:4].T.reshape(-1, 2) * 0.012
+    obj = np.c_[g, np.zeros(len(g))]
+    img, _ = cv2.projectPoints(obj, np.array([1.0, 0, 0]), np.array([0, 0, 0.15]), K, None)
+    f = _pose_features(obj, img[:, 0], np.array([[0, 0], [0.24, 0.6]]), (5472, 3648))
+    assert np.all(np.isfinite(f))

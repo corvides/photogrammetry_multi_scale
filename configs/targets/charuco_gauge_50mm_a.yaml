@@ -1,0 +1,32 @@
+kind: target
+type: charuco
+name: charuco_gauge_50mm_a
+squares_x: 7
+squares_y: 3
+square_size_m: 0.0075   # NOMINAL until measured
+marker_size_m: 0.005625
+dictionary: DICT_5X5_1000
+legacy_pattern: false
+first_id: 700          # ids 700-709; the _b gauge has 720-729
+ring_spacing_m: 0.065   # ring centres, nominal; measured: scale square_size_m and marker_size_m by measured / nominal
+material: UV print on white opaque matte acrylic, 3-5 mm (aluminium composite or anodised aluminium if offered)
+thermal_expansion_per_K: 7.0e-5   # acrylic (PMMA); aluminium 2.3e-5
+dimensions_certified: false
+notes: >
+  Scale gauge (not a calibration board): a ChArUco strip of known length placed
+  in the scene next to the phantom, as an independent scale / check length for
+  SfM. Board 52.5 x 22.5 mm, 7 x 3 squares of 7.5 mm: two rows of 6 corners.
+  The square size is the smallest an ordinary UV print can carry (marker bit
+  0.80 mm, about 0.2 mm ink spread per edge), hence 52.5 mm rather than 50;
+  5 mm squares (exactly 50 mm) would need the endoscope board's finer
+  process. Squares of 7.5 mm are 107 px at 70 um/px (R6 at 40 cm), 330 px at
+  23 um/px (12 cm), 130 px at 58 um/px (endoscope placeholder at 80 mm).
+  Measure between same-side edges (first and last columns: 45 mm) with a
+  caliper (a ruler's +-0.12 mm is 0.27 % here) or get the shop's measurement;
+  scale square_size_m and marker_size_m by the same factor. Its own id range,
+  so it can share images with any other board.
+  Ring marks (2026-11-23): concentric rings left and right of the board, on
+  its horizontal centre line. Ink spread thickens the lines but does not move
+  their centres, so the centre-to-centre distance (measuring microscope,
+  optical measuring machine, or a ruler under a magnifier) gives the printed
+  scale without the same-side-edge caveat.

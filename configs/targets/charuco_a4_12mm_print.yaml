@@ -7,6 +7,8 @@ square_size_m: 0.012       # NOMINAL: replace with the caliper-measured value af
 marker_size_m: 0.009       # 0.75 x square
 dictionary: DICT_5X5_1000
 legacy_pattern: false
+first_id: 0
+ring_spacing_m: null
 material: printed paper on float glass (stopgap; see README section 7.1)
 dimensions_certified: false
 notes: >

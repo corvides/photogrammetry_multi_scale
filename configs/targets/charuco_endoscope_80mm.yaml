@@ -7,6 +7,8 @@ square_size_m: 0.0035   # NOMINAL until measured
 marker_size_m: 0.002625
 dictionary: DICT_5X5_1000
 legacy_pattern: false
+first_id: 300
+ring_spacing_m: 0.075   # ring centres, nominal; measured: scale square_size_m and marker_size_m by measured / nominal
 material: fine print on matte, non-glass, rigid material (laser-marked anodised aluminium, ceramic, photo-printed matte film on a rigid plate)
 dimensions_certified: false
 notes: >
@@ -20,3 +22,8 @@ notes: >
   mm: needs a process with features of 0.3 mm or finer and spread under 0.05
   mm per edge; an ordinary UV print is not enough. Redesign once the
   endoscope is known.
+  Ring marks (2026-11-23): concentric rings left and right of the board, on
+  its horizontal centre line. Ink spread thickens the lines but does not move
+  their centres, so the centre-to-centre distance (measuring microscope,
+  optical measuring machine, or a ruler under a magnifier) gives the printed
+  scale without the same-side-edge caveat.

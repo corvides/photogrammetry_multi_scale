@@ -280,14 +280,135 @@ saddle points do not move with blur. AprilGrid is what we have now.
 
 | Target | For | Spec | Draft (`target-design`, 2026-11-18) |
 |---|---|---|---|
-| A | R6 at the dm scale (~40 cm) | ChArUco, ~A4, 12–15 mm squares, matte, glass or aluminium composite, **certified dimension report** | `charuco_r6_40cm_acrylic`: 15 × 10 squares of 15 mm, board 225 × 150 mm, marker bit 1.6 mm. For the acrylic shop. |
+| A | R6 at the dm scale (~40 cm) | ChArUco, ~A4, 12–15 mm squares, matte, glass or aluminium composite, **certified dimension report** | `charuco_large_phantom`: 15 × 10 squares of 15 mm, board 225 × 150 mm, marker bit 1.6 mm. For the acrylic shop. |
 | B | stereo endoscope (MIS / RAS) | ChArUco, matte non-glass (coaxial light glare), rigid, fine print | `charuco_endoscope_80mm`: 19 × 10 squares of 3.5 mm, board 66.5 × 35 mm, marker bit 0.38 mm. Sized for a **placeholder** full-HD, 70° endoscope at 40–120 mm (design at 80 mm). |
 | C (later) | macro, 0.3×–1× | chrome-on-glass or ceramic, lithographic, flat to a few µm | `charuco_macro_0p3_1x`: 20 × 13 squares of 3.5 mm, board 70 × 45.5 mm, marker bit 0.38 mm. Fills ~58 % of the field at 0.3×; at 1× about 10 × 7 squares are visible (partial views). |
+| D | scale gauges in the scene (R6 and endoscope), two of each size (`_a`, `_b`) | same process as A (UV print, matte, opaque) | `charuco_gauge_100mm_a` / `_b`: 10 × 3 squares of 10 mm, 100 × 30 mm, bit 1.07 mm, rings 115 mm apart, piece 132.6 × 47 mm. `charuco_gauge_50mm_a` / `_b`: 7 × 3 squares of 7.5 mm, 52.5 × 22.5 mm, bit 0.80 mm, rings 65 mm apart, piece 82.6 × 39.5 mm (exactly 50 mm would need 5 mm squares and B's finer process). |
 
 The drafts are in `configs/targets/` (YAML, with the material and process in
-`notes`) and `docs/targets/` (SVG, `--page fit`); the commands are in the
-worklog of 2026-11-18. They are for quotes and size estimates; redesign B
-once the endoscope is known.
+`notes`) and `docs/targets/` (SVG and PDF, `--page fit`; the gauges with
+`--caption none --margin 5`); the commands are in the worklogs of 2026-11-18
+and 2026-11-23. They are for quotes and size estimates; redesign B once the
+endoscope is known. The PDFs are made from the SVGs with
+`rsvg-convert -f pdf -o X.pdf X.svg` (librsvg). Their page sizes are exact,
+and a 600 dpi rendering of each PDF is detected with the expected corner
+spacing (within 0.04 %) and ring spacing (within 0.001 mm). A, B, C and D
+all carry ring marks (below).
+
+**Reference: the boards as sent for quotation (2026-11-23).** All sizes in
+mm. *Piece* = the PDF page = what the shop cuts (pattern, white margin, ring
+marks, scale bar, caption); the quotation sheet rounds it up to the whole mm.
+*Check spans* = between same-side edges of the first and last columns /
+rows. *Max GSD* = the coarsest GSD at which a marker bit still spans 6 px
+(OpenCV needs about 4). The quotation sheet
+(`docs/targets/quotation_targets.xlsx`, English / Chinese) lists all seven
+pieces with only description, PDF, piece, thickness (5.5 mm for all) and
+quantity: the pattern is in the PDF.
+
+| Board (PDF in `docs/targets/`) | Piece | Pattern | Squares × size | Marker (bit) | Ring centres apart; rings Ø / line | Check spans | Thickness | Max GSD |
+|---|---|---|---|---|---|---|---|---|
+| `charuco_large_phantom` | 263.6 × 192.6 | 225 × 150 | 15 × 10 × 15 | 11.25 (1.61) | 240; 7.6 / 0.4 | 210 / 135 | 5.5 | 268 µm/px |
+| `charuco_gauge_100mm_a`, `_b` | 132.6 × 47 | 100 × 30 | 10 × 3 × 10 | 7.5 (1.07) | 115; 7.6 / 0.4 | 90 / 20 | 5.5 (3 possible) | 178 µm/px |
+| `charuco_gauge_50mm_a`, `_b` | 82.6 × 39.5 | 52.5 × 22.5 | 7 × 3 × 7.5 | 5.625 (0.80) | 65; 7.6 / 0.4 | 45 / 15 | 5.5 (3 possible) | 134 µm/px |
+| `charuco_endoscope_80mm` (feasibility only) | 90.4 × 61.3 | 66.5 × 35 | 19 × 10 × 3.5 | 2.625 (0.375) | 75; 3.6 / 0.19 | 63 / 31.5 | 3–5 | 62 µm/px |
+| `charuco_macro_0p3_1x` (lithography, other supplier) | 93.6 × 71.8 | 70 × 45.5 | 20 × 13 × 3.5 | 2.625 (0.375) | 80; 3.6 / 0.19 | 66.5 / 42 | glass / ceramic | 62 µm/px |
+
+Material for the acrylic pieces: opaque white matte acrylic (not
+translucent or opal), black print on the front face (never reverse-printed:
+seen through the acrylic, the pattern shifts with the viewing angle), no
+gloss varnish or laminate, PDFs printed at 100 % as vectors.
+
+Working distance (WD) and GSD, per board:
+
+- **Large phantom board.** Best where it fills about 60 % of the image: a
+  field of about 375 × 250 mm. Example: R6 + RF 35 mm at about 40 cm from
+  the board, GSD 70 µm/px, squares 214 px (the old name,
+  `charuco_r6_40cm_acrylic`, came from this design distance, not from a
+  size). Closer, only part of the board is in view, which ChArUco handles,
+  until the 0.8 mm print limit makes a smaller board better.
+- **Gauges.** Not tied to one WD: the gauge must fit in the view, with bits
+  of at least 6 px. 100 mm gauge (133 mm with its rings) for fields of
+  150 mm and more, e.g. R6 at 12 cm (field 126 × 84 mm, GSD 23 µm/px:
+  squares 435 px; most of the gauge in view) to 40 cm (GSD 70 µm/px,
+  squares 140 px). 50 mm gauge for fields of 60–150 mm: endoscope
+  placeholder at 80 mm (field 112 × 63 mm, GSD 58 µm/px, squares 130 px)
+  and the R6 at 12–20 cm.
+- **Endoscope board.** Placeholder endoscope (full HD, 70°): WD 40–120 mm,
+  designed at 80 mm (GSD 58 µm/px, squares 60 px). At 120 mm the GSD is
+  about 88 µm/px and a bit about 4 px: the detection limit. Redesign once
+  the endoscope is known.
+- **Macro board.** Magnification 0.3×–1× on a full-frame sensor with
+  6.56 µm pixels (R6): GSD 21.9 µm/px at 0.3× (board about 58 % of the
+  field) to 6.6 µm/px at 1× (about 10 × 7 squares in view).
+
+**Marker ID ranges.** All boards use `DICT_5X5_1000`. Each board has its own
+range of marker IDs (`first_id` in the YAML), so that any two can appear in
+the same image: a detector finds only the markers of its own board. With
+overlapping IDs, a gauge next to a board would be read as part of it, and
+its corners would land at wrong board positions.
+
+| Board | `first_id` | IDs |
+|---|---|---|
+| `charuco_a4_12mm_print` (paper) | 0 | 0–139 |
+| `charuco_large_phantom` | 200 | 200–274 |
+| `charuco_endoscope_80mm` | 300 | 300–394 |
+| `charuco_macro_0p3_1x` | 400 | 400–529 |
+| `charuco_gauge_100mm_a` / `_b` (next: `_c` 640, ...) | 600 / 620 | 600–614 / 620–634 |
+| `charuco_gauge_50mm_a` / `_b` (next: `_c` 740, ...) | 700 / 720 | 700–709 / 720–729 |
+
+Every physical copy that can share a scene with another needs its own YAML
+and range: `_a` and `_b` are two copies of the same gauge with different
+IDs. For a third one, copy the YAML, change `name` and `first_id`, and make
+its SVG: two identical prints are indistinguishable to the detector.
+
+**Ring marks.** Each board for the quotation has two sets of concentric
+rings, left and right of the board on its horizontal centre line, at a
+nominal centre-to-centre distance `ring_spacing_m` (YAML).
+
+- **Why:** ink spread thickens every line equally on both sides, so it
+  never moves a ring's centre. The centre distance gives the printed scale
+  directly, without the same-side-edge rule. It is the measurement that
+  measuring microscopes and optical measuring machines make routinely, so
+  a shop or a metrology lab can measure it cheaply. Under a magnifier,
+  centring a ruler graduation on the rings is easier than judging an edge.
+- **Use:** printed scale = measured / nominal spacing. Multiply
+  `square_size_m` and `marker_size_m` by it (the rings and the board are
+  printed in the same run).
+- **Outside the board:** rings on the ChArUco corners would alter the
+  junctions the detector locates. They are kept at least 2 mm from the
+  board; detection is unchanged (tested). The camera pipeline keeps using
+  the corners; the rings are for measuring the print.
+- **Size:** set by the board's print process. The feature size f is the
+  marker bit, capped at 0.8 mm. Lines are f/2 wide, the radial pitch is
+  1.5 f, so the white gaps are one bit wide, like the markers' white bits.
+  Three rings and a centre dot. UV-printed boards: lines 0.4 mm, rings 7.6
+  mm across. Endoscope and macro boards (bit 0.375 mm): lines 0.19 mm,
+  rings 3.6 mm across.
+- **Spacing:** the smallest multiple of 5 mm that clears the board
+  (`target-design --rings` computes it): 240 mm (A), 75 mm (B), 80 mm (C),
+  115 mm and 65 mm (D).
+
+**Scale gauges (D).** Short ChArUco strips placed next to the phantom, to
+check the scale of a reconstruction independently of the board that set it.
+They are check lengths, not calibration targets: a strip of 2 corner rows is
+too small to calibrate a camera.
+
+- **Why ChArUco:** each corner is identified, so the pipeline measures a
+  known distance with no manual clicking, and partial occlusion is fine.
+- **Three rows:** two rows of corners, so each gauge also gives a plane and
+  an orientation, not only a length.
+- **The measurement limits them.** A gauge is only as good as its measured
+  length: ±0.12 mm (class I ruler) is 0.13 % over the 90 mm span of the
+  100 mm gauge and 0.27 % over the 45 mm span of the 50 mm gauge. Have the
+  ring spacing measured (shop or metrology lab: a few µm), or measure it
+  yourself under magnification.
+- **Temperature:** acrylic expands about 70 ppm/K (0.07 % for 10 K;
+  aluminium 23 ppm/K). It matters at the 0.1 % level: note the room
+  temperature at measurement and capture (`thermal_expansion_per_K` in the
+  YAML).
+- **Pipeline:** `markers` uses one target per run. Reading gauges as check
+  lengths is planned for the `evaluate` stage. Until then, a gauge can be
+  run as the target of a `markers` run of its own.
 
 Endoscopes need fisheye models (`equidistant` / Kannala–Brandt) and good
 coverage of the image corners.
@@ -349,7 +470,7 @@ process (target C in the table above).
 |---|---|---|
 | `--page` | `a4` (default), `a3`, `letter` (landscape), `WxH` in mm (e.g. `300x200`), `fit` | page size; the board is centred. `fit` = board + margins + caption, for a print shop or a custom size. Stops with a message if the board does not fit (it never scales). |
 | `--margin` | mm (8) | white margin around everything; also the quiet zone the detector needs around the board |
-| `--caption` | `full` (default), `short`, `none` | text under the 100 mm scale bar (name, sizes, measuring hint). `short` / `none` for small boards. |
+| `--caption` | `full` (default), `short`, `none` | text under the scale bar (name, sizes, ID range, measuring hint). `short` / `none` for small boards. The scale bar is 100 mm, or shorter so that it stays within the board width. |
 | `-o` | path (`<name>.svg`) | output file |
 
 **Board aspect ratio: sensor or square?** The camera does not know
@@ -456,7 +577,9 @@ with a caliper, and glass keeps it flat.
      differ by more than 0.1 %, reprint (or correct that axis in Inkscape):
      a different x / y scale is not modelled.
 
-**Measuring a printed board.** A caliper itself is precise (0.01–0.03 mm),
+**Measuring a printed board.** On boards with ring marks, measure the ring
+spacing instead (see "Ring marks" above): it is free of the print spread.
+Otherwise: a caliper itself is precise (0.01–0.03 mm),
 but a print has no physical edge to clamp: the jaw tips are aligned by eye,
 to roughly ±0.05–0.1 mm per edge. That reading error, not the caliper, sets
 the result. How to keep it small:
@@ -471,6 +594,22 @@ the result. How to keep it small:
 - **Look straight down, magnified.** Use the thin outside-jaw tips, resting
   lightly on the print, and a 10× loupe, looking perpendicular to the
   surface (parallax). Diffuse light.
+- **With a steel ruler** (and a magnifier), lay the ruler's graduated edge
+  on the print, on edge if it is bevelled, so the graduations touch the
+  paper (parallax).
+  - Don't start at the ruler's end (it wears); start at a graduation, e.g.
+    10 mm, and subtract it.
+  - A graduation line is 0.1–0.15 mm wide, and its nominal position is its
+    centre. Don't just note which line the printed edge falls on. Judge where
+    it falls across that line's width (its left side, centre or right side),
+    which is a third of the line width or better. Use the same reference
+    (the line centre) at both ends.
+  - The ruler has its own error. EU accuracy classes (marked I, II or III on
+    the rule) allow ±(0.1 + 0.1 × L) mm for class I and ±(0.3 + 0.2 × L) mm
+    for class II, with L in metres: ±0.12 mm and ±0.34 mm over 200 mm. An
+    unmarked ruler can be anywhere in that range. For better than about
+    0.05 %, compare the ruler against a calibrated reference, or use the
+    camera-based check below.
 - **Repeat and report the spread.** For example 5 different row / column
   pairs per axis, 3 readings each, ideally by two people. Use the mean; the
   standard deviation is your scale uncertainty, to note in the YAML.
@@ -481,6 +620,26 @@ the result. How to keep it small:
   precision bearing balls, whose diameter is held to about 1 µm), and
   let the pipeline measure it. That check becomes part of the error report
   (the planned `evaluate` stage), independent of the board's own scale.
+
+**Defective rows or columns: cut them off, but keep the YAML of the full
+board.** If part of a print is damaged (smears, toner streaks, a bent
+corner), cut those rows or columns off (or cover them with white paper).
+Don't change `squares_x` / `squares_y`.
+
+- **Why:** OpenCV builds the board from the YAML. Marker IDs are assigned
+  square by square from the top-left, and corner positions are measured from
+  the top-left. A board with fewer rows is a different board for OpenCV:
+  IDs and positions shift, and the detections no longer match the print.
+- **Why the full YAML still works:** ChArUco handles partial views. Each
+  detected marker identifies its own corners at their true positions on the
+  full board, whether or not the other rows exist.
+- **How to cut:** about 0.5 mm into the first good row or column (the
+  markers sit inside their white squares with a margin, here 1.5 mm). Don't
+  leave a sliver of the damaged row: its black squares would form partial
+  corners on the damaged edges, which OpenCV may still find. Image the cut
+  board on a light background.
+- Measure the scale on the remaining part (e.g. 11 squares = 132 mm
+  vertically when two of 14 rows are cut off).
 
 ### 7.2 Camera model and fitting
 
@@ -689,6 +848,28 @@ ISO 800, 1/180 s. The 40 cm set is the best so far: sharper edges (median
 | 30 cm | 5743.5 | 1.66 px | **1.28 px** | 1.06 px | 2 / 12 | 3.6 % of points |
 | 40 cm | 5630.1 | 0.48 px | **0.49 px** | 0.45 px | 0 / 9 | 0.1 % of points |
 | 15 cm | n/a | | | | | at most 1 tag per frame (§7.6): not calibratable |
+| 12 cm, ChArUco on plain paper (test) | 6099 / 6114 | 1.51 px | **1.54 px** | 1.51 px | 0 / 12 | n/a (ChArUco) |
+
+**12 cm, ChArUco test print on plain paper** (2026-11-18): tripod and ball
+head, f/8, ISO 800, 1/180 s. The square size is nominal (12 mm), and the
+paper was taped flat but bulged near its bottom edge.
+
+- **Detection works at close range:** all 211 frames, about 35 corners per
+  view, coverage 100 %. The AprilGrid failed completely at 15 cm.
+- **The calibration is not usable for measurements.** The error is 1.5 px,
+  three times the 40 cm AprilGrid's, and fx ≠ fy by 0.24 %.
+- **The bulge causes most of it:**
+  - The error per corner row rises towards the bottom of the board: 1.1–1.4 px
+    in rows 3–10, 1.6–2.0 px in rows 11–13.
+  - Without the bottom two corner rows, the error drops to 1.14 px and fx = fy
+    within 0.06 %. The fx / fy gap was therefore the bulge, not an anisotropic
+    print: a board-y scale factor does not explain it either.
+  - fx moves by about 1 % depending on which rows and views are used. Its
+    formal std (±0.4 px) is meaningless here: a non-flat board biases the
+    focal length.
+- **What remains** (about 1.1 px ≈ 25 µm on the board, GSD ≈ 23 µm/px) is consistent with
+  plain-paper waviness and ragged plain-paper edges. Next step: the same
+  print, or a better one, mounted flat on glass (stopgap step 4).
 
 The holdout core RMS is no larger than the train RMS: the intrinsics
 generalise. The focal length differs by 2 % between consecutive focus
@@ -1121,6 +1302,8 @@ a ChArUco target"). Prints its reasoning; writes the YAML only with `-o`.
 | `--squares-short` | 10 | wished number of squares on the short side |
 | `--min-bit-px` / `--min-bit-mm` | 6 / 0.8 | smallest marker bit in the image / on the print |
 | `--marker-ratio`, `--dictionary`, `--step-mm` | 0.75, `DICT_5X5_1000`, 0.5 | marker / square, ArUco family, square size grid |
+| `--first-id` | 0 | first marker ID; boards seen together need disjoint ranges (§7.1) |
+| `--rings` | off | add ring marks (sets `ring_spacing_m`, §7.1) |
 | `-o`, `--force` | | write (overwrite) the target YAML |
 
 **`target-svg <target.yaml>`**: printable SVG, millimetre units, scale bar and
@@ -1228,7 +1411,7 @@ scenes; one `test_*.py` per stage. `-m "not slow"` skips the slow ones.
 | Folder | Files | Notes |
 |---|---|---|
 | `devices/` | `canon_r6_rf35macro`, `xperia_1_iii_main`, `stereo_endoscope_placeholder` | sensor, nominal lens, COLMAP model; the placeholder only sizes targets |
-| `targets/` | `aprilgrid_6x6_acrylic` (in use), `charuco_a4_12mm_print` (stopgap), `charuco_r6_40cm_acrylic`, `charuco_endoscope_80mm`, `charuco_macro_0p3_1x` (drafts for quotes) | one YAML per physical board; measured sizes go here |
+| `targets/` | `aprilgrid_6x6_acrylic` (in use), `charuco_a4_12mm_print` (stopgap), `charuco_a4_12mm_smeared_paper_test` (the cut paper print), `charuco_large_phantom`, `charuco_endoscope_80mm`, `charuco_macro_0p3_1x`, `charuco_gauge_100mm_a` / `_b`, `charuco_gauge_50mm_a` / `_b` (drafts for quotes) | one YAML per physical board; measured sizes go here |
 | `presets/` | `cpu-fast`, `cpu-full`, `gpu-full` | image size, SfM (GPU, matcher, features), dense (CUDA, resolution level, views), mesh (decimation, refine, texture) |
 
 ---

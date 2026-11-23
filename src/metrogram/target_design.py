@@ -39,6 +39,8 @@ class CharucoDesign:
     square_size_m: float
     marker_size_m: float
     dictionary: str
+    first_id: int
+    ring_spacing_m: float | None
     # for the report
     gsd_m: float
     field_m: tuple[float, float]
@@ -71,10 +73,16 @@ class CharucoDesign:
                 f"squares         {self.squares_x} x {self.squares_y} of {sq:g} mm "
                 f"({sq / (self.gsd_m * 1e3):.0f} px), "
                 f"{(self.squares_x - 1) * (self.squares_y - 1)} corners",
-                f"markers         {mk:g} mm, {self.n_markers} of {self.dictionary}, "
+                f"markers         {mk:g} mm, {self.n_markers} of {self.dictionary} "
+                f"(ids {self.first_id}-{self.first_id + self.n_markers - 1}), "
                 f"bit {bit_mm:.2f} mm = {bit_mm / (self.gsd_m * 1e3):.1f} px",
                 f"square size set by: {rule}  (wanted [mm]: {lim})",
             ]
+            + (
+                [f"ring marks      centres {self.ring_spacing_m * 1e3:g} mm apart"]
+                if self.ring_spacing_m
+                else []
+            )
         )
 
     def yaml(self, notes: str = "") -> str:
@@ -100,6 +108,9 @@ class CharucoDesign:
                 f"marker_size_m: {self.marker_size_m:.6g}",
                 f"dictionary: {self.dictionary}",
                 "legacy_pattern: false",
+                f"first_id: {self.first_id}",
+                "ring_spacing_m: "
+                + ("null" if self.ring_spacing_m is None else f"{self.ring_spacing_m:.6g}"),
                 "material: ''",
                 "dimensions_certified: false",
                 "notes: >",
@@ -132,6 +143,8 @@ def design_charuco(
     min_bit_px: float = 6.0,
     min_bit_mm: float = 0.8,
     step_mm: float = 0.5,
+    first_id: int = 0,
+    rings: bool = False,
 ) -> CharucoDesign:
     if not 0 < fill <= 1.5:
         raise ValueError("fill must be in (0, 1.5]")
@@ -163,8 +176,16 @@ def design_charuco(
             "the field is too small for these print / pixel limits (a finer print process, "
             "i.e. a smaller --min-bit-mm, or a larger --fill)"
         )
-    if nx * ny // 2 > dictionary_size(dictionary):
-        raise ValueError(f"{nx * ny // 2} markers needed, {dictionary} has fewer")
+    if first_id < 0 or first_id + nx * ny // 2 > dictionary_size(dictionary):
+        raise ValueError(
+            f"ids {first_id}..{first_id + nx * ny // 2 - 1} needed, "
+            f"{dictionary} has {dictionary_size(dictionary)} markers"
+        )
+    ring_m = None
+    if rings:
+        from metrogram.target_svg import auto_ring_spacing_mm
+
+        ring_m = auto_ring_spacing_mm(nx * sq_mm, marker_ratio * sq_mm / bits) / 1e3
     return CharucoDesign(
         name=name,
         squares_x=nx,
@@ -172,6 +193,8 @@ def design_charuco(
         square_size_m=sq_mm / 1e3,
         marker_size_m=round(marker_ratio * sq_mm, 4) / 1e3,
         dictionary=dictionary,
+        first_id=first_id,
+        ring_spacing_m=ring_m,
         gsd_m=gsd_m,
         field_m=(fw, fh),
         limits_mm=limits_mm,

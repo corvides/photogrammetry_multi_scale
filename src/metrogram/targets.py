@@ -233,17 +233,26 @@ class AprilGridDetector:
         )
 
 
+def charuco_board(t: CharucoTarget) -> cv2.aruco.CharucoBoard:
+    """OpenCV board of a target config: marker ids first_id, first_id + 1, ...
+    (the printed SVG and the detector both use it)."""
+    d = cv2.aruco.getPredefinedDictionary(getattr(cv2.aruco, t.dictionary))
+    n = t.squares_x * t.squares_y // 2
+    if t.first_id + n > d.bytesList.shape[0]:
+        raise ValueError(
+            f"{t.name}: ids {t.first_id}..{t.first_id + n - 1} do not fit in {t.dictionary} "
+            f"({d.bytesList.shape[0]} markers)"
+        )
+    ids = np.arange(t.first_id, t.first_id + n, dtype=np.int32)
+    b = cv2.aruco.CharucoBoard((t.squares_x, t.squares_y), t.square_size_m, t.marker_size_m, d, ids)
+    b.setLegacyPattern(t.legacy_pattern)
+    return b
+
+
 class CharucoDetector:
     def __init__(self, target: CharucoTarget):
         self.t = target
-        dictionary = cv2.aruco.getPredefinedDictionary(getattr(cv2.aruco, target.dictionary))
-        self.board = cv2.aruco.CharucoBoard(
-            (target.squares_x, target.squares_y),
-            target.square_size_m,
-            target.marker_size_m,
-            dictionary,
-        )
-        self.board.setLegacyPattern(target.legacy_pattern)
+        self.board = charuco_board(target)
         self._det = cv2.aruco.CharucoDetector(self.board)
         self._corners = np.asarray(self.board.getChessboardCorners(), dtype=np.float64)
 

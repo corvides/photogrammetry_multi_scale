@@ -36,7 +36,7 @@ def test_square_aspect_and_errors():
 
 
 def test_yaml_round_trip(tmp_path):
-    d = design_charuco("rt", SENSOR, 50e-6)
+    d = design_charuco("rt", SENSOR, 50e-6, first_id=200, rings=True)
     p = tmp_path / "t.yaml"
     p.write_text(d.yaml("Setup: test."))
     t = load_config(p)
@@ -44,3 +44,7 @@ def test_yaml_round_trip(tmp_path):
     assert (t.squares_x, t.squares_y) == (d.squares_x, d.squares_y)
     assert t.square_size_m == pytest.approx(d.square_size_m)
     assert t.marker_size_m == pytest.approx(d.marker_size_m)
+    assert t.first_id == 200
+    assert t.ring_spacing_m == pytest.approx(d.ring_spacing_m) and t.ring_spacing_m > t.extent_m[0]
+    with pytest.raises(ValueError, match="ids 990"):
+        design_charuco("rt", SENSOR, 50e-6, first_id=990)

@@ -17,12 +17,14 @@ along and across the paper feed).
 
 from __future__ import annotations
 
+import math
 from datetime import date
 
 import cv2
 import numpy as np
 
 from metrogram.config import CharucoTarget
+from metrogram.targets import charuco_board
 
 PAGES_MM = {"a4": (297.0, 210.0), "a3": (420.0, 297.0), "letter": (279.4, 215.9)}
 
@@ -44,13 +46,6 @@ def parse_page(s: str) -> tuple[float, float] | None:
     if w <= 0 or h <= 0:
         raise ValueError(f"page {s!r}: sizes must be positive")
     return w, h
-
-
-def charuco_board(t: CharucoTarget) -> cv2.aruco.CharucoBoard:
-    d = cv2.aruco.getPredefinedDictionary(getattr(cv2.aruco, t.dictionary))
-    b = cv2.aruco.CharucoBoard((t.squares_x, t.squares_y), t.square_size_m, t.marker_size_m, d)
-    b.setLegacyPattern(t.legacy_pattern)
-    return b
 
 
 def charuco_shapes(t: CharucoTarget) -> tuple[list[tuple], list[list[list[tuple]]]]:
@@ -138,6 +133,47 @@ def _f(x: float) -> str:
 CHAR_W = 0.6  # average glyph width / font size (DejaVu Sans; generous)
 
 
+def marker_bit_mm(t: CharucoTarget) -> float:
+    d = cv2.aruco.getPredefinedDictionary(getattr(cv2.aruco, t.dictionary))
+    return t.marker_size_m * 1e3 / (d.markerSize + 2)
+
+
+def ring_size_mm(bit_mm: float) -> tuple[list[float], float, float]:
+    """Ring radii, line width and clearance [mm] for a print process.
+
+    The feature size f is the marker bit (the process was chosen to print it),
+    capped at 0.8 mm: line width f / 2, radial pitch 1.5 f, so the white gaps
+    are one bit wide like the markers' white bits (ink spread narrows them, as
+    in the markers). Three rings and a centre dot as thick as a line.
+    """
+    f = min(0.8, bit_mm)
+    w, pitch = 0.5 * f, 1.5 * f
+    return [pitch, 2 * pitch, 3 * pitch], w, max(2.0, 2 * f)
+
+
+def auto_ring_spacing_mm(board_w_mm: float, bit_mm: float, step_mm: float = 5.0) -> float:
+    """Smallest ring spacing on a ``step_mm`` grid that clears the board."""
+    radii, w, gap = ring_size_mm(bit_mm)
+    need = board_w_mm + 2 * (radii[-1] + w / 2 + gap)
+    return step_mm * math.ceil(need / step_mm - 1e-9)
+
+
+def ring_marks(t: CharucoTarget) -> tuple[list[tuple[float, float]], list[float], float] | None:
+    """Ring centres [mm] in the board frame of the SVG (origin top-left, y down),
+    ring radii and line width [mm]; None when the target has no rings."""
+    if t.ring_spacing_m is None:
+        return None
+    bw, bh = (v * 1e3 for v in t.extent_m)
+    s = t.ring_spacing_m * 1e3
+    radii, w, gap = ring_size_mm(marker_bit_mm(t))
+    if (s - bw) / 2 - radii[-1] - w / 2 < gap - 1e-9:
+        raise ValueError(
+            f"{t.name}: rings {_f(s)} mm apart overlap the board (need at least "
+            f"{_f(auto_ring_spacing_mm(bw, marker_bit_mm(t), 0.1))} mm)"
+        )
+    return [((bw - s) / 2, bh / 2), ((bw + s) / 2, bh / 2)], radii, w
+
+
 def charuco_svg(
     t: CharucoTarget,
     page: str | tuple[float, float] | None = "a4",
@@ -156,19 +192,28 @@ def charuco_svg(
     squares, markers = charuco_shapes(t)
     bw, bh = (v * 1e3 for v in t.extent_m)
     sq, mk = t.square_size_m * 1e3, t.marker_size_m * 1e3
+    ids = f"ids {t.first_id}-{t.first_id + t.squares_x * t.squares_y // 2 - 1}"
     lines = [
         f"{t.name}: ChArUco {t.squares_x} x {t.squares_y} squares of {_f(sq)} mm, "
-        f"markers {_f(mk)} mm, {t.dictionary}, legacy_pattern={t.legacy_pattern}, "
+        f"markers {_f(mk)} mm, {t.dictionary} {ids}, legacy_pattern={t.legacy_pattern}, "
         f"board {_f(bw)} x {_f(bh)} mm",
         "Print at 100 % (no fit-to-page). Check the scale with a caliper between SAME-SIDE "
         f"edges (e.g. left edges of the first and last columns: {_f((t.squares_x - 1) * sq)} mm),",
         "not the outer extent: printers enlarge black areas. "
         f"Generated {date.today().isoformat()} by metrogram target-svg.",
     ]
+    rings = ring_marks(t)
+    if rings:
+        s = t.ring_spacing_m * 1e3
+        lines.append(
+            f"Ring marks: centres {_f(s)} mm apart (nominal), not moved by ink spread: "
+            "measure them to get the printed scale."
+        )
     if caption == "short":
         lines = [
-            f"{t.name}: {t.squares_x} x {t.squares_y} x {_f(sq)} mm, {t.dictionary}",
-            f"print 100 %; same-side check {_f((t.squares_x - 1) * sq)} mm",
+            f"{t.name}: {t.squares_x} x {t.squares_y} x {_f(sq)} mm, {t.dictionary} {ids}",
+            f"print 100 %; same-side check {_f((t.squares_x - 1) * sq)} mm"
+            + (f"; rings {_f(s)} mm" if rings else ""),
         ]
     elif caption == "none":
         lines = []
@@ -180,14 +225,19 @@ def charuco_svg(
     fs = min(3.0, max(2.0, 3.0 * room / text_w3)) if lines else 3.0
     text_w = text_w3 * fs / 3.0
     cap_h = 7.0 + (4.0 + fs * (1 + 5 * (len(lines) - 1) / 3.0) if lines else 0.0)
-    L = 100.0 if bw >= 100 else max(10.0, 10.0 * int(bw // 10))  # scale bar [mm]
-    bar_w = L + 3 + 7 * CHAR_W * fs  # bar + "100 mm" label
+    label_w = 3 + 7 * CHAR_W * fs  # gap + "100 mm" label
+    # scale bar [mm]: 100, or shorter so that bar + label stay within the board width
+    L = max(10.0, min(100.0, 10.0 * ((bw - label_w) // 10)))
+    bar_w = L + label_w
     foot_w = max(text_w, bar_w)  # scale bar and caption block
+    ext_w = bw  # board + ring marks
+    if rings:
+        ext_w = t.ring_spacing_m * 1e3 + 2 * rings[1][-1] + rings[2]
     if size is None:
-        pw, ph = max(bw, foot_w) + 2 * margin_mm, bh + 2 * margin_mm + cap_h
+        pw, ph = max(ext_w, foot_w) + 2 * margin_mm, bh + 2 * margin_mm + cap_h
     else:
         pw, ph = size
-    if max(bw, foot_w) + 2 * margin_mm > pw or bh + cap_h + 2 * margin_mm > ph:
+    if max(ext_w, foot_w) + 2 * margin_mm > pw or bh + cap_h + 2 * margin_mm > ph:
         raise ValueError(
             f"board {_f(bw)}x{_f(bh)} mm + {cap_h:.0f} mm caption + 2 x {margin_mm:g} mm "
             f"margin does not fit on a {_f(pw)}x{_f(ph)} mm page"
@@ -209,8 +259,17 @@ def charuco_svg(
             "M " + " L ".join(f"{_f(x)} {_f(y)}" for x, y in loop) + " Z" for loop in loops
         )
         out.append(f'<path fill-rule="evenodd" d="{d}"/>')
+    if rings:
+        (c0, c1), radii, w = rings
+        for cx, cy in (c0, c1):
+            out.append(f'<circle cx="{_f(cx)}" cy="{_f(cy)}" r="{_f(w / 2)}"/>')
+            for r in radii:
+                out.append(
+                    f'<circle cx="{_f(cx)}" cy="{_f(cy)}" r="{_f(r)}" fill="none" '
+                    f'stroke="#000000" stroke-width="{_f(w)}"/>'
+                )
     out.append("</g>")
-    # Scale bar: 100 mm (or the board width rounded down to 10 mm), ticks every 10 mm.
+    # Scale bar (100 mm, or shorter on narrow boards), ticks every 10 mm.
     # left-aligned with the board, unless the caption is wider: then centred
     sx = ox if ox + foot_w <= pw - margin_mm else (pw - foot_w) / 2
     sy = oy + bh + 6.0
@@ -234,7 +293,8 @@ def charuco_svg(
 def rasterize(
     t: CharucoTarget, px_per_mm: float, margin_mm: float = 0.0, ss: int = 8
 ) -> np.ndarray:
-    """Render the same geometry to a uint8 image (for tests): board only.
+    """Render the same geometry to a uint8 image (for tests): board and ring
+    marks, no caption (``margin_mm`` must leave room for the rings).
 
     Supersampled ``ss`` x then area-averaged. cv2.fillPoly fills the pixels
     whose centres lie inside a polygon or on its boundary, so vertices are
@@ -258,5 +318,19 @@ def rasterize(
             cv2.fillPoly(one, [pts(loop)], 1)
             m ^= one
         black |= m
+    rings = ring_marks(t)
+    if rings:
+        sh = 4  # cv2.circle sub-pixel bits
+        (c0, c1), radii, w = rings
+        if c0[0] - radii[-1] - w + margin_mm < 0:
+            raise ValueError("margin_mm too small for the ring marks")
+        for cx, cy in (c0, c1):
+            c = tuple(int(round(((v + margin_mm) * k - 0.5) * 2**sh)) for v in (cx, cy))
+            cv2.circle(black, c, int(round(w / 2 * k * 2**sh)), 1, -1, cv2.LINE_8, sh)
+            for r in radii:
+                ring = np.zeros_like(black)
+                cv2.circle(ring, c, int(round((r + w / 2) * k * 2**sh)), 1, -1, cv2.LINE_8, sh)
+                cv2.circle(ring, c, int(round((r - w / 2) * k * 2**sh)), 0, -1, cv2.LINE_8, sh)
+                black |= ring
     fine = (255 * (1 - black)).astype(np.float32)
     return cv2.resize(fine, (W // ss, H // ss), interpolation=cv2.INTER_AREA).astype(np.uint8)

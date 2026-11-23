@@ -68,6 +68,8 @@ def _cmd_target_design(args: argparse.Namespace) -> int:
             min_bit_px=args.min_bit_px,
             min_bit_mm=args.min_bit_mm,
             step_mm=args.step_mm,
+            first_id=args.first_id,
+            rings=args.rings,
         )
     except ValueError as e:
         raise ConfigError(str(e)) from None
@@ -403,6 +405,17 @@ def build_parser() -> argparse.ArgumentParser:
         "--min-bit-mm", type=float, default=0.8, help="marker bit on the print (print process)"
     )
     c.add_argument("--step-mm", type=float, default=0.5, help="square size rounding")
+    c.add_argument(
+        "--first-id",
+        type=int,
+        default=0,
+        help="first marker id (boards seen together need disjoint id ranges)",
+    )
+    c.add_argument(
+        "--rings",
+        action="store_true",
+        help="add concentric ring marks left and right of the board (scale check)",
+    )
     c.add_argument("-o", "--out", help="write the target YAML here (else print only)")
     c.add_argument("--force", action="store_true", help="overwrite --out")
     c.set_defaults(func=_cmd_target_design)

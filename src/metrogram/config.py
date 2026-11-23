@@ -111,6 +111,13 @@ class CharucoTarget:
     marker_size_m: float
     dictionary: str = "DICT_5X5_1000"
     legacy_pattern: bool = False
+    # id of the first marker (row-wise from the top-left): give every board that can
+    # share an image with another one its own id range, else corners get mixed up
+    first_id: int = 0
+    # concentric ring marks left and right of the board, on its horizontal centre
+    # line, this far apart (centre to centre, nominal). Ink spread does not move
+    # a ring's centre: the printed scale = measured / nominal spacing. None: no rings
+    ring_spacing_m: float | None = None
     material: str = ""
     thermal_expansion_per_K: float | None = None
     dimensions_certified: bool = False
@@ -121,6 +128,10 @@ class CharucoTarget:
             raise ValueError("squares_x and squares_y must be >= 2")
         if not 0 < self.marker_size_m < self.square_size_m:
             raise ValueError("need 0 < marker_size_m < square_size_m")
+        if self.first_id < 0:
+            raise ValueError("first_id must be >= 0")
+        if self.ring_spacing_m is not None and self.ring_spacing_m <= self.extent_m[0]:
+            raise ValueError("ring_spacing_m must be larger than the board width")
 
     @property
     def extent_m(self) -> tuple[float, float]:
