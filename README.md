@@ -302,16 +302,19 @@ marks, scale bar, caption); the quotation sheet rounds it up to the whole mm.
 rows. *Max GSD* = the coarsest GSD at which a marker bit still spans 6 px
 (OpenCV needs about 4). The quotation sheet
 (`docs/targets/quotation_targets.xlsx`, English / Chinese) lists all seven
-pieces with only description, PDF, piece, thickness (5.5 mm for all) and
-quantity: the pattern is in the PDF.
+pieces: description, PDF, piece, pattern area, black square size, smallest
+printed detail, thickness and quantity; the pattern itself is in the PDF.
+Thickness (the shop stocks 3, 5, 8 and 10 mm): 8 mm for the large board, 5
+mm for the 100 mm gauges and the endoscope and macro boards (flatness
+matters most there), 3 mm for the 50 mm gauges.
 
 | Board (PDF in `docs/targets/`) | Piece | Pattern | Squares × size | Marker (bit) | Ring centres apart; rings Ø / line | Check spans | Thickness | Max GSD |
 |---|---|---|---|---|---|---|---|---|
-| `charuco_large_phantom` | 263.6 × 192.6 | 225 × 150 | 15 × 10 × 15 | 11.25 (1.61) | 240; 7.6 / 0.4 | 210 / 135 | 5.5 | 268 µm/px |
-| `charuco_gauge_100mm_a`, `_b` | 132.6 × 47 | 100 × 30 | 10 × 3 × 10 | 7.5 (1.07) | 115; 7.6 / 0.4 | 90 / 20 | 5.5 (3 possible) | 178 µm/px |
-| `charuco_gauge_50mm_a`, `_b` | 82.6 × 39.5 | 52.5 × 22.5 | 7 × 3 × 7.5 | 5.625 (0.80) | 65; 7.6 / 0.4 | 45 / 15 | 5.5 (3 possible) | 134 µm/px |
-| `charuco_endoscope_80mm` (feasibility only) | 90.4 × 61.3 | 66.5 × 35 | 19 × 10 × 3.5 | 2.625 (0.375) | 75; 3.6 / 0.19 | 63 / 31.5 | 3–5 | 62 µm/px |
-| `charuco_macro_0p3_1x` (lithography, other supplier) | 93.6 × 71.8 | 70 × 45.5 | 20 × 13 × 3.5 | 2.625 (0.375) | 80; 3.6 / 0.19 | 66.5 / 42 | glass / ceramic | 62 µm/px |
+| `charuco_large_phantom` | 263.6 × 192.6 | 225 × 150 | 15 × 10 × 15 | 11.25 (1.61) | 240; 7.6 / 0.4 | 210 / 135 | 8 | 268 µm/px |
+| `charuco_gauge_100mm_a`, `_b` | 132.6 × 47 | 100 × 30 | 10 × 3 × 10 | 7.5 (1.07) | 115; 7.6 / 0.4 | 90 / 20 | 5 | 178 µm/px |
+| `charuco_gauge_50mm_a`, `_b` | 82.6 × 39.5 | 52.5 × 22.5 | 7 × 3 × 7.5 | 5.625 (0.80) | 65; 7.6 / 0.4 | 45 / 15 | 3 | 134 µm/px |
+| `charuco_endoscope_80mm` (feasibility only) | 90.4 × 61.3 | 66.5 × 35 | 19 × 10 × 3.5 | 2.625 (0.375) | 75; 3.6 / 0.19 | 63 / 31.5 | 5 | 62 µm/px |
+| `charuco_macro_0p3_1x` (lithography, other supplier) | 93.6 × 71.8 | 70 × 45.5 | 20 × 13 × 3.5 | 2.625 (0.375) | 80; 3.6 / 0.19 | 66.5 / 42 | 5 (acrylic quote; ideally glass / ceramic) | 62 µm/px |
 
 Material for the acrylic pieces: opaque white matte acrylic (not
 translucent or opal), black print on the front face (never reverse-printed:
@@ -1130,6 +1133,10 @@ Phase-1 reference objects:
 - 3D-printed platonic solids (**measured** with calipers, not taken from
   CAD).
 
+First experiment (draft): step heights of ceramic gauge blocks on a granite
+plate, for depth accuracy, depth scale, offset and the flatness of a
+reconstructed plane: `docs/experiments/step_height.md`.
+
 ## 9. Roadmap
 
 0. **Repo + environment** (uv, Python ≥3.10), config schema for devices,
@@ -1157,6 +1164,12 @@ Phase-1 reference objects:
    - Outputs: `dense_points.ply`, `mesh.ply`, `textured/mesh_textured.ply`
      (+ PNG atlas; OBJ copy in `textured/obj/`), `dense_report.json`.
 4. **Evaluation** (`evaluate`) on simple shapes.
+   - `evaluate step-height` ✅ (synthetic only, 2026-11-25): gauge-block
+     heights above a flat datum, regression h = a·L + b (depth scale,
+     offset), datum sag. Synthetic clouds with a known 1000 ppm scale error
+     and 20 µm offset: recovered within 60 ppm and 3 µm. Experiment:
+     `docs/experiments/step_height.md`.
+   - Next: check lengths of the scale gauges, spheres.
 5. Phantom (TAPP), coating and lighting study.
 6. CT registration (`register`).
 7. Smaller scales: focus stacking, macro rigs; endoscope camera frame
@@ -1261,7 +1274,8 @@ and their defaults. Lengths in configs are in metres; outputs go to `runs/`
 | make it metric, in the board frame | `metrogram markers` | SfM run + target YAML → `<sfm run>/markers/` |
 | dense cloud, mesh, texture | `metrogram dense` | markers dir + preset → `<sfm run>/dense_<preset>/` |
 | look at results (PNG turntable or window) | `metrogram view` | PLY files / dirs → `views/*.png` or `--show` |
-| compare against reference geometry | `metrogram evaluate` | *planned* |
+| depth accuracy on gauge blocks | `metrogram evaluate step-height` | point cloud (board frame) + artefact YAML → `step_height_report.json`, PNG, labelled PLY |
+| compare against other reference geometry | `metrogram evaluate` | *planned* |
 | register to CT / another frame | `metrogram register` | *planned* |
 
 Typical chains:
@@ -1281,6 +1295,12 @@ metrogram view runs/sfm/<scan>_cpu-fast/dense_cpu-fast/mesh.ply runs/sfm/<scan>_
 metrogram target-design --device configs/devices/<device>.yaml --gsd-um 70 \
     --name <board> -o configs/targets/<board>.yaml
 metrogram target-svg configs/targets/<board>.yaml --page fit -o docs/targets/<board>.svg
+
+# D. step heights (gauge blocks on granite): dense and sparse clouds of one run
+metrogram evaluate step-height runs/sfm/<scan>_cpu-fast/dense_cpu-fast \
+    -a configs/artefacts/steps_zirconia_set1.yaml -l S45 --temperature-c 21.5
+metrogram evaluate step-height runs/sfm/<scan>_cpu-fast/markers \
+    -a configs/artefacts/steps_zirconia_set1.yaml -l S45 --temperature-c 21.5
 ```
 
 ### 12.2 Commands and their main options
@@ -1375,17 +1395,45 @@ board frame. Writes `dense_points.ply`, `mesh.ply`, `textured/`,
 `--elevs`, `--crop auto|none|x0,y0,z0,x1,y1,z1`, `--frame-from` (reuse a
 viewpoint), `--zoom`, `--point-size`, `--width` / `--height`, `-o`.
 
+**`evaluate step-height <cloud>`**: gauge blocks (singles or wrung stacks)
+standing on a flat datum, the scale target lying on the same datum. `<cloud>`
+is a PLY in the board frame, or a dense / markers output dir
+(`dense_points.ply`, else `points_metric.ply`). Finds the datum level from
+the expected heights (either z direction: ChArUco's z points into the
+board), fits the datum plane, finds and matches the tops (by `xy_m`, else by
+increasing x), refits the datum without the footprints. Reports per item h,
+h − L, spread, tilt and top flatness; level-to-level steps; h = a·L + b with
+standard errors; datum RMS, PV and sag (bowl / dome). Thresholds come from
+the artefact: the height window is a third of the smallest gap between
+levels, the top border and the datum exclusion scale with the block width.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `-a` | required | artefact YAML (`kind: artefact`, `type: step_height`) |
+| `-l` | required | layout name in the artefact (what stood on the datum) |
+| `--temperature-c` | none | block temperature: lengths scaled from 20 °C with the artefact's expansion |
+| `--exclude-xy` | none | `xmin,ymin,xmax,ymax` [m], board frame: ignore a region (repeatable) |
+| `--min-points` | 10 | minimum points on a top (sparse clouds are thin) |
+| `--edge-margin-rel` | 0.1 | top border dropped, × the smallest block width |
+| `--max-tilt-deg` | 10 | datum and top normals vs the board z axis |
+| `-o` | `<cloud dir>/step_height_<cloud>_<layout>` | output dir |
+
+Outputs: `step_height_report.json`, `step_height.png` (h − L vs L with the
+fit; datum residual map, cell means), `step_height_points.ply` (blue datum,
+coloured tops, grey unused). The board must lie on the datum: a board
+thinner than the height window is fitted as part of it.
+
 ### 12.3 Source modules (`src/metrogram/`)
 
 | Module | Role | Used by |
 |---|---|---|
 | `cli.py` | argparse entry point; one `_cmd_*` per subcommand | `metrogram` |
-| `config.py` | strict, frozen dataclasses loaded from YAML: `Device`, `AprilGridTarget`, `CharucoTarget`, `Preset` | everything |
+| `config.py` | strict, frozen dataclasses loaded from YAML: `Device`, `AprilGridTarget`, `CharucoTarget`, `Preset`, `StepHeightArtefact` (with `GaugeBlock`, `LayoutItem`) | everything |
 | `sources.py` | image sources: video, image dir, RAW (rawpy, no lens correction, sensor orientation, maker crop) | calibrate, sfm |
 | `targets.py` | target detection → board 3D points + image 2D points. `AprilGridDetector` (downscaled detection, edge-line + X-junction refinement, edge width), `CharucoDetector` (OpenCV) | calibrate, markers |
 | `calibration.py` | scan, filters (points, sharpness, blur), pose selection, holdout split, OpenCV fit with outlier rounds, holdout validation, robust error stats | calibrate |
 | `calibration_io.py` | writes `calibration.yaml`, Kalibr camchain, `report.json`, the plots; prints the summary | calibrate |
-| `plots.py` | headless PNG plots: coverage, residuals, per-view error, distortion, markers | calibrate, markers |
+| `plots.py` | headless PNG plots: coverage, residuals, per-view error, distortion, markers, step height | calibrate, markers, evaluate |
 | `target_design.py` | board sizing rules, target YAML writer | target-design |
 | `target_svg.py` | ChArUco geometry from OpenCV's board, SVG writer, test rasterizer | target-svg, tests |
 | `frames.py` | sharp, evenly spread frames from a video | extract-frames |
@@ -1395,6 +1443,7 @@ viewpoint), `--zoom`, `--point-size`, `--width` / `--height`, `-o`.
 | `dense.py` | COLMAP undistortion + OpenMVS tools, board-plane check, OBJ copy | dense |
 | `ply.py` | minimal binary PLY writer / reader, mesh overlays (frustums, axes) | markers, dense, view |
 | `viewer.py` | Open3D rendering of PLY layers: turntable PNGs or a window | view |
+| `step_height.py` | datum level and plane, top clusters, item matching, heights, regression, sag, report | evaluate step-height |
 
 Tests (`tests/`, pytest on synthetic data): `synthetic_scene.py` renders known
 scenes; one `test_*.py` per stage. `-m "not slow"` skips the slow ones.
@@ -1404,6 +1453,8 @@ scenes; one `test_*.py` per stage. `-m "not slow"` skips the slow ones.
 | Script | Purpose | Usage |
 |---|---|---|
 | `build_openmvs.sh` | builds OpenMVS (pinned, no sudo) into `~/opt/openmvs` for the `dense` stage | `scripts/build_openmvs.sh` (CPU); `--cuda --arch 120` on the GPU server; `--version v2.4.0`, `--prefix DIR` |
+| `quotation_sheet.py` | quotation spreadsheet for the acrylic shop (English / Chinese): piece, pattern area, black square, smallest detail, thickness, quantity, read from the target YAMLs and PDFs; edit its `ROWS` for pieces, thickness and quantity | `PYTHONPATH= uv run --with openpyxl python scripts/quotation_sheet.py [-o docs/targets/quotation_targets.xlsx]` |
+| `print_organs.py` | print-ready organ STLs from BodyParts3D (mm, 1:1): drops loose fragments, repairs to watertight, subdivides and smooths coarse meshes (reports the deviation), checks wall thickness and, with `--thicken-mm`, grows thin-walled organs outward (filament: 0.25), poses flat on z = 0 and saves the transform back to the body frame | `PYTHONPATH= uv run --with rtree --with scikit-image python scripts/print_organs.py STL_DIR FMA21964 FMA15900 -o runs/print_organs --thicken-mm 0.25` |
 | `plot_corner_refine.py` | README §7.2 figure: compares `--corner-refine full / lines / none` runs on one image set | `PYTHONPATH= uv run python scripts/plot_corner_refine.py <images> <run_full> <run_lines> <run_none> -o out.png` |
 
 ### 12.5 Configs (`configs/`)
@@ -1412,6 +1463,7 @@ scenes; one `test_*.py` per stage. `-m "not slow"` skips the slow ones.
 |---|---|---|
 | `devices/` | `canon_r6_rf35macro`, `xperia_1_iii_main`, `stereo_endoscope_placeholder` | sensor, nominal lens, COLMAP model; the placeholder only sizes targets |
 | `targets/` | `aprilgrid_6x6_acrylic` (in use), `charuco_a4_12mm_print` (stopgap), `charuco_a4_12mm_smeared_paper_test` (the cut paper print), `charuco_large_phantom`, `charuco_endoscope_80mm`, `charuco_macro_0p3_1x`, `charuco_gauge_100mm_a` / `_b`, `charuco_gauge_50mm_a` / `_b` (drafts for quotes) | one YAML per physical board; measured sizes go here |
+| `artefacts/` | `steps_zirconia_set1` (2 × 20 + 2 × 25 mm zirconia blocks; nominal lengths until the certificate; layouts `S45`, `D`) | reference objects with certified values; `kind: artefact` |
 | `presets/` | `cpu-fast`, `cpu-full`, `gpu-full` | image size, SfM (GPU, matcher, features), dense (CUDA, resolution level, views), mesh (decimation, refine, texture) |
 
 ---

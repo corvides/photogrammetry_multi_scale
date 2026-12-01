@@ -113,10 +113,11 @@ reports) for medical phantoms. Full background and decisions are in
 
 - Package `metrogram` in `src/metrogram/`; CLI `metrogram <subcommand>`
   (argparse, `cli.py`). Existing: `check-config`, `calibrate`,
-  `target-design`, `target-svg`, `extract-frames`, `sfm`, `markers`, `view`, `dense`. Planned: `evaluate`,
-  `register`.
+  `target-design`, `target-svg`, `extract-frames`, `sfm`, `markers`, `view`, `dense`,
+  `evaluate step-height`. Planned: other `evaluate` artefacts, `register`.
 - `config.py`: strict frozen dataclasses loaded from YAML (`kind:
-  device|target|preset`; targets also need `type: aprilgrid|charuco`).
+  device|target|preset|artefact`; targets also need `type: aprilgrid|charuco`,
+  artefacts `type: step_height`).
   Unknown keys are errors. Add new config fields there and in the shipped YAML.
 - Calibration modules: `targets.py` (detectors -> board/image points),
   `sources.py` (video/images/RAW; a folder with RAW + JPG pairs is read as RAW
@@ -170,7 +171,13 @@ reports) for medical phantoms. Full background and decisions are in
   map texture pixel *edges* to quad edges, and use target dimensions that are
   whole texture pixels (else tag positions are quantized). Tag-corner
   detection floor is ~0.2 px even on perfect renders.
-- Config files: `configs/devices/`, `configs/targets/`, `configs/presets/`.
+- Config files: `configs/devices/`, `configs/targets/`, `configs/presets/`,
+  `configs/artefacts/`.
+- Evaluate: `step_height.py` (gauge blocks / wrung stacks on a flat datum,
+  layouts in the artefact YAML). Board frames differ: ChArUco z points INTO
+  the board (objects above it have negative z), AprilGrid z out of it; the
+  stage detects the up side from the data. Thresholds derive from the
+  artefact (gaps between levels, block width), not absolute units.
 - Base deps stay light; stage-specific heavy deps go in extras (`sfm`, `eval`).
 - No `.python-version` pin (3.10 and 3.12 machines share `uv.lock`).
 - **Laptop has ROS Humble sourced**: always run with `PYTHONPATH= uv run ...`

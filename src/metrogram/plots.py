@@ -384,3 +384,51 @@ def markers(res, path: Path):
     a3.grid(axis="x", visible=False)
     fig.savefig(path, dpi=130)
     plt.close(fig)
+
+
+def step_height(report: dict, data: dict, path: str | Path) -> None:
+    """Height errors vs certified length (with the fit), and the datum residual map."""
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(11, 4.6), constrained_layout=True)
+    ok = [x for x in report["items"] if x["found"]]
+    L = np.array([x["length_mm"] for x in ok])
+    e = np.array([x["err_um"] for x in ok])
+    sem = np.array([x["sem_um"] for x in ok])
+    a1.axhline(0, color=INK_2, linewidth=0.8)
+    a1.errorbar(L, e, yerr=2 * sem, fmt="o", color=C_TRAIN, ms=5, capsize=3, label="items (±2 sem)")
+    for x, l_, e_ in zip(ok, L, e, strict=True):
+        a1.annotate(x["label"], (l_, e_), textcoords="offset points", xytext=(5, 4), fontsize=8)
+    g = report["regression"]
+    if "a" in g:
+        xs = np.linspace(0, max(L.max(), 1e-9) * 1.05, 50)
+        fit = (g["a"] - 1) * xs * 1e3 + g["b_um"]
+        a1.plot(xs, fit, "--", color=C_HOLDOUT, label=(
+            f"fit: a-1 = {g['a_minus_1_ppm']:+.0f} ppm, b = {g['b_um']:+.1f} um"
+        ))  # fmt: skip
+    a1.set_xlim(left=0)
+    a1.set_xlabel("certified length L [mm]")
+    a1.set_ylabel("h - L [um]")
+    a1.set_title("Measured height - certified length", loc="left")
+    a1.legend(loc="best")
+
+    # cell means: noise averages out, a bowl / dome or a local defect shows
+    xy, r = data["datum_xy"] * 1e3, data["datum_res"] * 1e6
+    hb = a2.hexbin(xy[:, 0], xy[:, 1], C=r, gridsize=30, reduce_C_function=np.mean, mincnt=3)
+    lim = max(float(np.percentile(np.abs(np.asarray(hb.get_array())), 98)), 1e-6)
+    hb.set_cmap("RdBu_r")
+    hb.set_clim(-lim, lim)
+    sc = hb
+    for rect in data["rects"]:
+        c = np.vstack([rect.corners(), rect.corners()[:1]]) * 1e3
+        a2.plot(c[:, 0], c[:, 1], color=INK, linewidth=1)
+    fig.colorbar(sc, ax=a2, label="datum residual, cell mean [um]", shrink=0.85)
+    d = report["datum"]
+    a2.set_title(
+        f"Datum: RMS {d['rms_um']:.1f} um, sag {d['sag_um']:.1f} um ({d['shape']})", loc="left"
+    )
+    a2.set_aspect("equal")
+    a2.set_xlabel("board x [mm]")
+    a2.set_ylabel("board y [mm]")
+    if d["up_is_board"] == "-z":  # ChArUco (y down): show the view from the camera side
+        a2.invert_yaxis()
+    fig.savefig(path, dpi=130)
+    plt.close(fig)

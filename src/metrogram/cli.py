@@ -305,6 +305,38 @@ def _cmd_dense(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_evaluate_step_height(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from metrogram import step_height
+    from metrogram.config import StepHeightArtefact
+
+    art = load_config(args.artefact)
+    if not isinstance(art, StepHeightArtefact):
+        raise ConfigError(f"{args.artefact} is not a step-height artefact config")
+    excl = []
+    for e in args.exclude_xy:
+        v = [float(x) for x in e.split(",")]
+        if len(v) != 4:
+            raise ValueError("--exclude-xy needs xmin,ymin,xmax,ymax (metres, board frame)")
+        excl.append(tuple(v))
+    s = step_height.StepHeightSettings(
+        min_points=args.min_points,
+        edge_margin_rel=args.edge_margin_rel,
+        max_tilt_deg=args.max_tilt_deg,
+        temperature_c=args.temperature_c,
+        exclude_xy_m=excl,
+    )
+    P, cloud = step_height.load_cloud(args.cloud)
+    report, labels, plot = step_height.evaluate(P, art, args.layout, s)
+    out = Path(args.out or cloud.parent / f"step_height_{cloud.stem}_{args.layout}")
+    meta = {"cloud": str(cloud), "artefact_config": str(args.artefact)}
+    step_height.write(report, labels, plot, P, out, meta)
+    print(step_height.summary(report))
+    print(f"outputs in {out}/ (step_height_report.json, step_height.png, step_height_points.ply)")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="metrogram", description=__doc__)
     p.add_argument("--version", action="version", version=f"metrogram {__version__}")
@@ -510,6 +542,42 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("-o", "--out", help="output dir (default <sfm run>/dense_<preset>)")
     c.add_argument("-q", "--quiet", action="store_true")
     c.set_defaults(func=_cmd_dense)
+
+    c = sub.add_parser("evaluate", help="accuracy against reference artefacts")
+    ev = c.add_subparsers(dest="evaluation", required=True)
+    e = ev.add_parser(
+        "step-height",
+        help="gauge-block heights above a flat datum (depth scale, offset, datum sag)",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+    )
+    e.add_argument(
+        "cloud",
+        help="PLY in the board frame (metres), or a dense / markers output dir "
+        "(dense_points.ply, else points_metric.ply)",
+    )
+    e.add_argument("-a", "--artefact", required=True, help="artefact config YAML (step_height)")
+    e.add_argument("-l", "--layout", required=True, help="layout name in the artefact config")
+    e.add_argument(
+        "--temperature-c", type=float, help="block temperature: lengths scaled from 20 C"
+    )
+    e.add_argument(
+        "--exclude-xy",
+        action="append",
+        default=[],
+        help="xmin,ymin,xmax,ymax [m], board frame: ignore this region (repeatable)",
+    )
+    e.add_argument("--min-points", type=int, default=10, help="min points per top")
+    e.add_argument(
+        "--edge-margin-rel",
+        type=float,
+        default=0.1,
+        help="top border dropped, x smallest block width",
+    )
+    e.add_argument("--max-tilt-deg", type=float, default=10.0, help="datum normal vs board z axis")
+    e.add_argument(
+        "-o", "--out", help="output dir (default <cloud dir>/step_height_<cloud>_<layout>)"
+    )
+    e.set_defaults(func=_cmd_evaluate_step_height)
     return p
 
 

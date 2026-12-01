@@ -1,0 +1,36 @@
+kind: artefact
+type: step_height
+name: steps_zirconia_set1
+datum: {type: plane, size_m: [0.100, 0.100], flatness_m: 2.3e-6}
+material: zirconia gauge blocks on a granite plate (grade 00, DIN 876)
+thermal_expansion_per_K: 1.0e-5
+reference_temperature_c: 20.0
+# NOMINAL lengths until the certificate arrives: replace length_m with the certified
+# values (nominal + deviation), u_m with the certificate's uncertainty, then set
+# lengths_certified: true.
+lengths_certified: false
+blocks:
+  - {id: 20a, length_m: 0.020, section_m: [0.009, 0.035], u_m: 1.0e-7}
+  - {id: 20b, length_m: 0.020, section_m: [0.009, 0.035], u_m: 1.0e-7}
+  - {id: 25a, length_m: 0.025, section_m: [0.009, 0.035], u_m: 1.0e-7}
+  - {id: 25b, length_m: 0.025, section_m: [0.009, 0.035], u_m: 1.0e-7}
+# What stands on the plate in a run (evaluate step-height --layout NAME).
+# stack: block ids, bottom first (wrung). xy_m: approximate centre in the board
+# frame of the scale target; optional, placeholders here (read them off a ruler on
+# site). Without xy_m, equal-height items are matched by increasing x.
+# Mind the board frame: ChArUco has its origin at the top-left corner, x right,
+# y DOWN, z into the board (OpenCV); AprilGrid: origin bottom-left, y up.
+layouts:
+  S45:
+    - {stack: [25a, 20a], xy_m: [0.015, -0.035]}
+    - {stack: [20b],      xy_m: [0.036, -0.035]}
+    - {stack: [25b],      xy_m: [0.057, -0.035]}
+  D:
+    - {stack: [20a]}
+    - {stack: [25a]}
+    - {stack: [20b]}
+    - {stack: [25b]}
+notes: >
+  Ordered 2026-11-24: 2 x 20 mm and 2 x 25 mm ceramic gauge blocks (9 x 35 mm).
+  Experiment: docs/experiments/step_height.md. Add the certificate number, date
+  and lab here when available.
