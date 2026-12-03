@@ -17,22 +17,27 @@ Per organ:
    For filament printers (0.4 mm nozzle: about 0.8–1 mm minimum wall) use
    R = 0.25 or so. The grown STL is the shape to print and to simulate;
    the photogrammetric ground truth is the print itself anyway;
-5. pose for printing: centred, thinnest principal axis along z, resting on
-   z = 0 (``--keep-frame`` keeps the BodyParts3D body frame). The transform
-   from the original frame is saved, so the print can be put back into the
-   simulation scene.
+5. optional cut (``--cut FMA:AXIS:LO:HI``, body frame, mm; LO or HI may be
+   empty): keeps the slab LO..HI along x, y or z, closed by flat faces. For
+   long organs of which the endoscope sees only a part (the psoas);
+6. pose for printing: centred, thinnest principal axis along z, resting on
+   z = 0; a cut organ stands on its (larger) cut face instead, which needs no
+   support (``--keep-frame`` keeps the BodyParts3D body frame). The transform
+   from the original frame is saved.
 
-Outputs in ``-o``: ``<name>_<FMA>_print.stl`` (binary, mm) per organ and
-``print_report.json``. Use the printed STL in the simulation as well, so the
-simulated and printed shapes are the same.
+Outputs in ``-o``, per organ: ``<name>_<FMA>_print.stl`` (print pose) and
+``<name>_<FMA>_body.stl`` (the same mesh in the BodyParts3D body frame, mm: a
+drop-in replacement for the source STL in the simulation, so the simulated and
+printed shapes are the same); ``print_report.json``.
 
-Needs trimesh (``uv sync --extra eval``), rtree (thickness rays, deviations)
-and scikit-image (``--thicken-mm``). Until they are in the ``eval`` extra,
-``--with`` adds them for one run.
+Needs trimesh (``uv sync --extra eval``), rtree (thickness rays, deviations),
+scikit-image (``--thicken-mm``) and manifold3d (``--cut``). Until they are in
+the ``eval`` extra, ``--with`` adds them for one run.
 
 Usage:
-    PYTHONPATH= uv run --with rtree --with scikit-image python scripts/print_organs.py \\
-        STL_DIR FMA21964 FMA15900 [FMA16586] -o runs/print_organs [--thicken-mm 0.25]
+    PYTHONPATH= uv run --with rtree --with scikit-image --with manifold3d \\
+        python scripts/print_organs.py STL_DIR FMA15900 FMA16586 FMA22342 \\
+        -o runs/print_organs_tapp --cut FMA22342:z::850 [--thicken-mm 0.25]
 """
 
 from __future__ import annotations
@@ -148,6 +153,61 @@ def print_pose(m: trimesh.Trimesh) -> np.ndarray:
     return T
 
 
+def parse_cut(spec: str) -> tuple[str, int, float | None, float | None]:
+    """'FMA22342:z::850' -> ('FMA22342', 2, None, 850.0)."""
+    try:
+        fma, ax, lo, hi = spec.split(":")
+        axis = "xyz".index(ax.lower())
+    except ValueError:
+        raise SystemExit(f"--cut {spec!r}: expected FMA:AXIS:LO:HI, AXIS in x/y/z") from None
+    lo_ = float(lo) if lo else None
+    hi_ = float(hi) if hi else None
+    if lo_ is None and hi_ is None or (lo_ is not None and hi_ is not None and lo_ >= hi_):
+        raise SystemExit(f"--cut {spec!r}: give LO, HI or both, LO below HI")
+    return fma, axis, lo_, hi_
+
+
+def cut(m: trimesh.Trimesh, axis: int, lo, hi) -> tuple[trimesh.Trimesh, np.ndarray, dict]:
+    """Keep the slab lo..hi [mm] along axis; returns (mesh, outward normal of the
+    larger cut face, report)."""
+    blo, bhi = m.bounds[0] - 1.0, m.bounds[1] + 1.0
+    if lo is not None:
+        blo[axis] = lo
+    if hi is not None:
+        bhi[axis] = hi
+    out = m.intersection(trimesh.creation.box(bounds=[blo, bhi]), engine="manifold")
+    if not len(out.faces):
+        raise SystemExit("--cut leaves nothing of the organ")
+    faces = {}
+    for v, sgn in ((lo, -1.0), (hi, 1.0)):
+        if v is None:
+            continue
+        on = (np.abs(out.face_normals[:, axis] - sgn) < 1e-6) & (
+            np.abs(out.triangles_center[:, axis] - v) < 1e-3
+        )
+        n = np.zeros(3)
+        n[axis] = sgn
+        faces[float(out.area_faces[on].sum())] = n
+    area = max(faces)
+    rep = {
+        "axis": "xyz"[axis],
+        "lo_mm": lo,
+        "hi_mm": hi,
+        "kept_volume_frac": float(out.volume / m.volume) if m.is_volume else None,
+        "cut_face_area_mm2": area,
+    }
+    return out, faces[area], rep
+
+
+def cut_face_pose(m: trimesh.Trimesh, n_out: np.ndarray) -> np.ndarray:
+    """4x4: the cut face (outward normal n_out) down on z = 0, centred in xy."""
+    T = trimesh.geometry.align_vectors(n_out, [0, 0, -1])
+    v = trimesh.transform_points(m.vertices, T)
+    c = (v.min(0) + v.max(0)) / 2
+    T[:3, 3] -= [c[0], c[1], v[:, 2].min()]
+    return T
+
+
 def process(stl: Path, name: str, a: argparse.Namespace) -> tuple[trimesh.Trimesh, dict]:
     m = trimesh.load(stl, force="mesh")
     rep: dict = {"source": str(stl), "name": name}
@@ -173,6 +233,10 @@ def process(stl: Path, name: str, a: argparse.Namespace) -> tuple[trimesh.Trimes
             "max_dev_mm": dmax,
             "rms_dev_mm": drms,
         }
+    # cut after smoothing, so the cut face stays flat with a sharp edge
+    n_cut = None
+    if stl.stem in a.cuts:
+        m, n_cut, rep["cut"] = cut(m, *a.cuts[stl.stem][1:])
     if not m.is_watertight:
         rep["warning"] = "not watertight after repair: check in the slicer"
 
@@ -206,7 +270,13 @@ def process(stl: Path, name: str, a: argparse.Namespace) -> tuple[trimesh.Trimes
             "wall_mm_before": rep["wall_mm"],
         }
         rep["wall_mm"] = walls(m)
-    T = np.eye(4) if a.keep_frame else print_pose(m)
+    body = m.copy()
+    if a.keep_frame:
+        T = np.eye(4)
+    elif n_cut is not None:
+        T = cut_face_pose(m, n_cut)
+    else:
+        T = print_pose(m)
     m.apply_transform(T)
     rep["transform_from_bodyparts3d_mm"] = T.tolist()
     rep["output"] = {
@@ -215,7 +285,7 @@ def process(stl: Path, name: str, a: argparse.Namespace) -> tuple[trimesh.Trimes
         "extent_mm": sorted(float(v) for v in m.extents),
         "volume_cm3": float(m.volume / 1e3) if m.is_watertight else None,
     }
-    return m, rep
+    return m, body, rep
 
 
 def main() -> None:
@@ -238,7 +308,17 @@ def main() -> None:
         help="grow organs with walls under --min-wall-mm outward by this (0: off)",
     )
     ap.add_argument("--keep-frame", action="store_true", help="keep the BodyParts3D frame")
+    ap.add_argument(
+        "--cut",
+        action="append",
+        default=[],
+        metavar="FMA:AXIS:LO:HI",
+        help="keep the slab LO..HI mm along AXIS (body frame) of organ FMA, e.g. FMA22342:z::850",
+    )
     a = ap.parse_args()
+    a.cuts = {c[0]: c for c in map(parse_cut, a.cut)}
+    if unknown := set(a.cuts) - set(a.fma):
+        raise SystemExit(f"--cut for organs not in the list: {sorted(unknown)}")
 
     a.out.mkdir(parents=True, exist_ok=True)
     nm = names(a.stl_dir)
@@ -246,11 +326,13 @@ def main() -> None:
     for fma in a.fma:
         stl = a.stl_dir / f"{fma}.stl"
         name = nm.get(fma, nm.get(fma.removesuffix("nsn"), fma))
-        m, rep = process(stl, name, a)
+        m, body, rep = process(stl, name, a)
         slug = name.replace(",", "").replace(" ", "_")
         out = a.out / f"{slug}_{fma}_print.stl"
         m.export(out)
+        body.export(a.out / f"{slug}_{fma}_body.stl")
         rep["file"] = str(out)
+        rep["file_body_frame"] = str(a.out / f"{slug}_{fma}_body.stl")
         report.append(rep)
         o, p = rep["output"], rep["parts"]
         line = (
@@ -260,6 +342,9 @@ def main() -> None:
         if "refine" in rep:
             r = rep["refine"]
             line += f", refined (dev max {r['max_dev_mm']:.2f} / rms {r['rms_dev_mm']:.2f} mm)"
+        if "cut" in rep:
+            c = rep["cut"]
+            line += f", cut {c['axis']} {c['lo_mm']}..{c['hi_mm']} mm (stands on the cut face)"
         if "thicken" in rep:
             t = rep["thicken"]
             line += f", thickened +{t['r_mm']:g} mm (voxel {t['voxel_mm']:.3f} mm)"
