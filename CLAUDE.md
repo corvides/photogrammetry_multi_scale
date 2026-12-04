@@ -114,7 +114,9 @@ reports) for medical phantoms. Full background and decisions are in
 - Package `metrogram` in `src/metrogram/`; CLI `metrogram <subcommand>`
   (argparse, `cli.py`). Existing: `check-config`, `calibrate`,
   `target-design`, `target-svg`, `extract-frames`, `sfm`, `markers`, `view`, `dense`,
-  `evaluate step-height`. Planned: other `evaluate` artefacts, `register`.
+  `evaluate step-height`, `calibrate-stereo` (`stereo.py`: two videos or image
+  folders, frame offset from brightness changes, still-frame pairs, intrinsics
+  fixed, rig geometry and held-out checks). Planned: other `evaluate` artefacts, `register`.
 - `config.py`: strict frozen dataclasses loaded from YAML (`kind:
   device|target|preset|artefact`; targets also need `type: aprilgrid|charuco`,
   artefacts `type: step_height`).

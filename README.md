@@ -1137,6 +1137,10 @@ First experiment (draft): step heights of ceramic gauge blocks on a granite
 plate, for depth accuracy, depth scale, offset and the flatness of a
 reconstructed plane: `docs/experiments/step_height.md`.
 
+First session with real data (2026-12-08): calibrations of the R6 and the
+stereo endoscope, step heights, and the printed TAPP organs scanned by both
+cameras: `docs/experiments/phantom_session_2026-12-08.md`.
+
 ## 9. Roadmap
 
 0. **Repo + environment** (uv, Python ≥3.10), config schema for devices,
@@ -1269,6 +1273,7 @@ and their defaults. Lengths in configs are in metres; outputs go to `runs/`
 | size a ChArUco board for a camera and distance | `metrogram target-design` | device YAML + GSD or distance → target YAML |
 | draw a board for printing | `metrogram target-svg` | ChArUco target YAML → SVG in mm |
 | calibrate a camera (one focus setting) | `metrogram calibrate` | images / RAW / video + target YAML → `runs/calib/<name>/` |
+| calibrate a stereo pair (baseline, rotation, rectification) | `metrogram calibrate-stereo` | two videos or image folders + each eye's calibration.yaml → `stereo.yaml`, `stereo_report.json` |
 | pick SfM frames from a video | `metrogram extract-frames` | video → PNG frames in `data/frames/<video>/` |
 | reconstruct camera poses + sparse points | `metrogram sfm` | images + calibration.yaml + preset → `runs/sfm/<name>/` |
 | make it metric, in the board frame | `metrogram markers` | SfM run + target YAML → `<sfm run>/markers/` |
@@ -1359,6 +1364,33 @@ plots of §7.4.
 | `--save-frames` | off | write annotated frames that were used |
 | `-o` | `runs/calib/<source>_<model>` | output dir |
 
+**`calibrate-stereo <left> <right>`**: stereo calibration of two eyes
+already calibrated one by one (e.g. a stereo endoscope). `<left>`, `<right>`:
+two videos, or two image folders with the same file names. For videos the
+frame offset between the two streams is estimated from brightness changes (a
+sync event, light off and on, makes it unambiguous) and checked on each half
+(drift); only frames where the board is still in both eyes are paired, one per
+still segment. `cv2.stereoCalibrate` with the intrinsics fixed, outlier rounds,
+held-out pairs. Reports the baseline, the side of the second camera, vergence
+/ pitch / roll, where the optical axes cross, the principal-point difference,
+the raw disparity at infinity, and on held-out pairs the rectified vertical
+disparity and the board triangulated against its geometry (scale in ppm, RMS
+in mm). Writes `stereo.yaml` (K, dist, R, T, E, F, rectification R1 R2 P1 P2
+Q) and `stereo_report.json`.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `-t` | required | target YAML |
+| `--left-calib`, `--right-calib` | required | each eye's `calibration.yaml` |
+| `--lag` | estimated | right frame = left frame + lag |
+| `--max-lag` | 120 | frame offsets searched each way |
+| `--stride` | 2 | detect on every n-th frame |
+| `--still-px` | 0.5 | max median corner motion per frame for a still view |
+| `--min-points` | 12 | corners seen by both eyes |
+| `--max-pairs`, `--holdout`, `--reject-factor` | 60, 0.2, 3 | pairs kept, held-out fraction, outlier rule |
+| `--refine-intrinsics` | off | refine both eyes' intrinsics in the stereo fit |
+| `-o` | `runs/calib/stereo_<left>` | output dir |
+
 **`extract-frames <video>`**: splits the video into `-n` (120) segments and
 keeps the sharpest frame of each, unless it is much blurrier than the video's
 typical frame (`--sharpness-rel`). Lossless PNG.
@@ -1433,6 +1465,7 @@ thinner than the height window is fitted as part of it.
 | `targets.py` | target detection → board 3D points + image 2D points. `AprilGridDetector` (downscaled detection, edge-line + X-junction refinement, edge width), `CharucoDetector` (OpenCV) | calibrate, markers |
 | `calibration.py` | scan, filters (points, sharpness, blur), pose selection, holdout split, OpenCV fit with outlier rounds, holdout validation, robust error stats | calibrate |
 | `calibration_io.py` | writes `calibration.yaml`, Kalibr camchain, `report.json`, the plots; prints the summary | calibrate |
+| `stereo.py` | stereo calibration: frame offset of two videos, still-frame pairing, `stereoCalibrate`, rectification, rig geometry (baseline, vergence, axis crossing), held-out checks | calibrate-stereo |
 | `plots.py` | headless PNG plots: coverage, residuals, per-view error, distortion, markers, step height | calibrate, markers, evaluate |
 | `target_design.py` | board sizing rules, target YAML writer | target-design |
 | `target_svg.py` | ChArUco geometry from OpenCV's board, SVG writer, test rasterizer | target-svg, tests |

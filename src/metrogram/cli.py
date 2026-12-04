@@ -135,6 +135,43 @@ def _cmd_calibrate(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_calibrate_stereo(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from metrogram import stereo
+    from metrogram.sources import Source
+    from metrogram.targets import make_detector
+
+    target = load_config(args.target)
+    s = stereo.StereoSettings(
+        stride=args.stride,
+        lag=args.lag,
+        max_lag=args.max_lag,
+        still_px=args.still_px,
+        min_points=args.min_points,
+        max_pairs=args.max_pairs,
+        holdout_frac=args.holdout,
+        reject_factor=args.reject_factor,
+        refine_intrinsics=args.refine_intrinsics,
+    )
+    L = stereo.Intrinsics.load(args.left_calib)
+    R = stereo.Intrinsics.load(args.right_calib)
+    log = None if args.quiet else sys.stderr
+    res = stereo.run(Source(args.left), Source(args.right), make_detector(target), L, R, s, log)
+    out = Path(args.out or f"runs/calib/stereo_{Path(args.left).stem}")
+    meta = {
+        "left": str(args.left),
+        "right": str(args.right),
+        "left_calibration": L.source,
+        "right_calibration": R.source,
+        "target": target.name,
+    }
+    stereo.write(res, out, meta)
+    print(stereo.summary(res))
+    print(f"outputs in {out}/")
+    return 0
+
+
 def _cmd_extract_frames(args: argparse.Namespace) -> int:
     import json
     from pathlib import Path
@@ -392,6 +429,37 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--save-frames", action="store_true", help="write annotated used frames")
     c.add_argument("-q", "--quiet", action="store_true")
     c.set_defaults(func=_cmd_calibrate)
+
+    c = sub.add_parser(
+        "calibrate-stereo",
+        help="stereo calibration (baseline, rotation, rectification) of two calibrated eyes",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+    )
+    c.add_argument("left", help="left eye: video, or image folder (same file names as right)")
+    c.add_argument("right", help="right eye: video, or image folder")
+    c.add_argument("-t", "--target", required=True, help="target config YAML")
+    c.add_argument("--left-calib", required=True, help="calibration.yaml of the left eye")
+    c.add_argument("--right-calib", required=True, help="calibration.yaml of the right eye")
+    c.add_argument("-o", "--out", help="output dir (default runs/calib/stereo_<left>)")
+    c.add_argument("--lag", type=int, help="right frame = left frame + LAG (default: estimate)")
+    c.add_argument("--max-lag", type=int, default=120, help="frame offsets searched each way")
+    c.add_argument("--stride", type=int, default=2, help="detect on every n-th video frame")
+    c.add_argument(
+        "--still-px", type=float, default=0.5, help="max corner motion per frame for a still view"
+    )
+    c.add_argument("--min-points", type=int, default=12, help="min corners seen by both eyes")
+    c.add_argument("--max-pairs", type=int, default=60)
+    c.add_argument("--holdout", type=float, default=0.2, help="fraction of pairs held out")
+    c.add_argument(
+        "--reject-factor", type=float, default=3.0, help="reject pairs above this x median error"
+    )
+    c.add_argument(
+        "--refine-intrinsics",
+        action="store_true",
+        help="refine both eyes' intrinsics in the stereo fit (default: fixed)",
+    )
+    c.add_argument("-q", "--quiet", action="store_true")
+    c.set_defaults(func=_cmd_calibrate_stereo)
 
     c = sub.add_parser(
         "target-svg",
